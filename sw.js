@@ -13,10 +13,16 @@
        nothing within 4 s
    Icons and the manifest are cache-first — they never change without
    the version changing too.
+   The story's recordings (audio/<key>.mp3, or .bin on the sealed site)
+   are kept as they are played, in a cache of their own that outlives
+   new versions: a recording's name is a fingerprint of its words, so
+   it never changes. Ones no chapter uses any more are dropped.
    ------------------------------------------------------------------ */
-const VERSION = "3a12e8e7a413";
+const VERSION = "24c4cd6b1ce0";
 const CACHE = "widows-dower-" + VERSION;
 const ASSETS = ["./","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png"];
+const AUDIO_CACHE = "widows-dower-audio";
+const RECORDINGS = [];
 const NETWORK_TIMEOUT_MS = 4000;
 /* The one page worth keeping offline: the app at the root of our scope. */
 const APP = new URL("./", self.registration.scope).href;
@@ -28,8 +34,12 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys
-      .filter(k => k.startsWith("widows-dower-") && k !== CACHE)
+      .filter(k => k.startsWith("widows-dower-") && k !== CACHE && k !== AUDIO_CACHE)
       .map(k => caches.delete(k))))
+    .then(() => caches.open(AUDIO_CACHE))
+    .then(c => c.keys().then(reqs => Promise.all(reqs
+      .filter(r => !RECORDINGS.some(k => r.url.indexOf("/audio/" + k + ".") >= 0))
+      .map(r => c.delete(r)))))
     .then(() => self.clients.claim()));
 });
 
@@ -64,5 +74,12 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === "navigate") { e.respondWith(page(e)); return; }
+  if (/\/audio\/[0-9a-f]{16}\.(mp3|bin)$/.test(new URL(req.url).pathname)) {
+    e.respondWith(caches.open(AUDIO_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res.status === 200) c.put(req, res.clone());
+      return res;
+    }))));
+    return;
+  }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req)));
 });
