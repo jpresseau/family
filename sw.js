@@ -18,7 +18,7 @@
    new versions: a recording's name is a fingerprint of its words, so
    it never changes. Ones no chapter uses any more are dropped.
    ------------------------------------------------------------------ */
-const VERSION = "d2c9338250a4";
+const VERSION = "ddf21a6fccf5";
 const CACHE = "widows-dower-" + VERSION;
 const ASSETS = ["./","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png"];
 const AUDIO_CACHE = "widows-dower-audio";
